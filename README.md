@@ -46,7 +46,7 @@ Latest release: **[v1.2.0](https://github.com/hexpony/Endless-Minesweeper/releas
     <td align="center">
       <img src="docs/screenshots/mobile-menu.png" alt="Start menu on mobile" width="240" />
       <br />
-      <sub>Start menu</sub>
+      <sub>Custom difficulty</sub>
     </td>
     <td align="center">
       <img src="docs/screenshots/mobile-gameplay.png" alt="Gameplay on mobile" width="240" />
@@ -69,8 +69,19 @@ Latest release: **[v1.2.0](https://github.com/hexpony/Endless-Minesweeper/releas
 | Normal | 15% | 3 | 2x |
 | Hard | 19% | 2 | 3x |
 | Insane | 24% | 1 | 5x |
+| Custom | 5–35% | 1–5 | 1x |
 
-Higher numbered tiles and higher difficulties award more points.
+Custom difficulty lets you choose the mine density and starting lives. All custom settings share one personal-best category; run history also records the settings used.
+
+## How to play
+
+1. Choose a difficulty and optionally enter a world seed, then select **Play**.
+2. Dig tiles to explore the endless board. The first dig and its surrounding 3×3 area are safe; empty areas open automatically.
+3. Each number tells you how many mines are in the eight surrounding tiles. Place flags where you suspect mines.
+4. Dig a revealed number with the same number of surrounding flags to open its remaining neighbors. Incorrect flags can cause an explosion.
+5. Each mine costs one life. The run ends when you run out of lives; clear safe tiles and explore as far as you can to increase your score.
+
+Higher numbered tiles and difficulty multipliers award more points. The minimap shows explored regions and lets you jump to another location.
 
 ## Controls
 
