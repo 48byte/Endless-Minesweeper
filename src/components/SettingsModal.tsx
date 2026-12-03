@@ -186,7 +186,7 @@ export function SettingsPanel() {
         </div>
       </div>
 
-      {/* GitHub repository & subtle open-source license */}
+      {/* Project links and license */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#353b47] pt-3 text-[12.5px]">
         <a
           href="https://github.com/hexpony/Endless-Minesweeper"
@@ -197,6 +197,16 @@ export function SettingsPanel() {
         >
           <ExternalLink size={14} aria-hidden="true" />
           GitHub Repository
+        </a>
+        <a
+          href="https://github.com/hexpony/Endless-Minesweeper/blob/main/PRIVACY-POLICY.md"
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => sfx.click()}
+          className="focus-ring inline-flex min-h-[44px] items-center gap-1.5 font-semibold text-ink underline-offset-4 hover:text-mint hover:underline"
+        >
+          <ExternalLink size={14} aria-hidden="true" />
+          Privacy Policy
         </a>
         <span className="text-[11px] text-muted/75">Open source · GPLv3</span>
       </div>

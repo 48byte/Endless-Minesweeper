@@ -29,7 +29,9 @@ class AudioEngine {
   private sfxGain: GainNode | null = null;
   private buffers = new Map<Sound, AudioBuffer>();
   private loading = new Map<Sound, Promise<void>>();
+  private pendingSfx = new Set<Sound>();
   private music: AudioBufferSourceNode | null = null;
+  private trackGain: GainNode | null = null;
   private musicName: Sound | null = null;
   private musicStarted = 0;
   private musicOffset = 0;
@@ -96,20 +98,27 @@ class AudioEngine {
       this.musicGain.connect(this.duckGain).connect(ctx.destination);
       this.sfxGain.connect(ctx.destination);
       this.syncBusGains();
-      for (const [name, url] of Object.entries(assets) as [Sound, string][]) {
-        this.loading.set(name, (async () => {
-          try {
-            const response = await fetch(url);
-            if (!response.ok) throw new Error(`Audio asset: ${name}`);
-            this.buffers.set(name, await ctx.decodeAudioData(await response.arrayBuffer()));
-          } catch (error) { console.warn(`Unable to load audio: ${name}`, error); }
-        })());
-      }
     } catch {
       void this.ctx?.close().catch(() => undefined);
       this.ctx = null;
     }
     return this.ctx;
+  }
+
+  private load(name: Sound) {
+    let loading = this.loading.get(name);
+    if (!loading) {
+      loading = (async () => {
+        try {
+          const response = await fetch(assets[name]);
+          if (!response.ok) throw new Error(`Audio asset: ${name}`);
+          this.buffers.set(name, await this.ctx!.decodeAudioData(await response.arrayBuffer()));
+        } catch (error) { console.warn(`Unable to load audio: ${name}`, error); }
+        finally { this.loading.delete(name); }
+      })();
+      this.loading.set(name, loading);
+    }
+    return loading;
   }
 
   private syncBusGains() {
@@ -134,12 +143,26 @@ class AudioEngine {
     } catch { /* The browser may require another user gesture. */ }
   }
 
-  private stopMusic() {
+  private stopMusic(fade = false) {
     if (!this.music || !this.ctx) return;
     this.musicOffset = (this.musicOffset + this.ctx.currentTime - this.musicStarted) % this.music.buffer!.duration;
-    this.music.stop();
-    this.music.disconnect();
+    if (fade && this.trackGain) {
+      const source = this.music;
+      const gain = this.trackGain;
+      const now = this.ctx.currentTime;
+      gain.gain.cancelScheduledValues(now);
+      gain.gain.setValueAtTime(gain.gain.value, now);
+      gain.gain.linearRampToValueAtTime(0, now + 0.05);
+      source.onended = () => { source.disconnect(); gain.disconnect(); };
+      source.stop(now + 0.05);
+    } else {
+      this.music.stop();
+      this.music.disconnect();
+      this.trackGain?.disconnect();
+    }
+    if (this.musicName) this.buffers.delete(this.musicName);
     this.music = null;
+    this.trackGain = null;
     this.musicName = null;
   }
 
@@ -150,20 +173,26 @@ class AudioEngine {
     if (this.musicName === name) return;
     const buffer = this.buffers.get(name);
     if (!buffer) {
-      void this.loading.get(name)?.then(() => {
-        if (this.buffers.has(name)) this.startMusic();
+      void this.load(name).then(() => {
+        const desired = this._mode === "playing" ? (["playing0", "playing1", "playing2"] as const)[this._tension] : this._mode;
+        if (name !== desired || this._muted || !this._musicVol || document.hidden) this.buffers.delete(name);
+        else if (this.buffers.has(name)) this.startMusic();
       });
       return;
     }
-    this.stopMusic();
+    this.stopMusic(true);
     const source = ctx.createBufferSource();
+    const gain = ctx.createGain();
     source.buffer = buffer;
     source.loop = true;
-    source.connect(this.musicGain);
+    source.connect(gain).connect(this.musicGain);
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(1, ctx.currentTime + 0.05);
     this.musicOffset %= buffer.duration;
     this.musicStarted = ctx.currentTime;
     source.start(0, this.musicOffset);
     this.music = source;
+    this.trackGain = gain;
     this.musicName = name;
   }
 
@@ -181,12 +210,16 @@ class AudioEngine {
       source.start();
     };
     if (ctx.state === "running" && this.buffers.has(name)) play();
-    else void (async () => {
+    else if (!this.pendingSfx.has(name)) void (async () => {
+      this.pendingSfx.add(name);
+      const requestedAt = performance.now();
       try {
         if (ctx.state !== "running") await ctx.resume();
-        await this.loading.get(name);
-        play();
+        if (!this.buffers.has(name)) await this.load(name);
+        // shortcut: effects delayed 250 ms are dropped, revisit if longer cues need guaranteed playback.
+        if (performance.now() - requestedAt < 250) play();
       } catch { /* The browser may require another user gesture. */ }
+      finally { this.pendingSfx.delete(name); }
     })();
   }
 

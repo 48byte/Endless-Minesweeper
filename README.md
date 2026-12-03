@@ -14,28 +14,28 @@ Explore as far as you want in any direction. Your first click always clears a sa
 
 ## Download
 
-Development release: **[v1.2.0-dev2](https://github.com/hexpony/Endless-Minesweeper/releases/tag/v1.2.0-dev2)** · [All releases](https://github.com/hexpony/Endless-Minesweeper/releases)
+Latest release: **[v1.2.0](https://github.com/hexpony/Endless-Minesweeper/releases/tag/v1.2.0)** · [All releases](https://github.com/hexpony/Endless-Minesweeper/releases)
 
 ### Android
 
-<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0-dev2/endless-minesweeper-v1.2.0-dev2-android-universal.apk"><img src="docs/badges/android.svg" alt="Download Android universal APK" width="190" height="48"></a>
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-android-universal.apk"><img src="docs/badges/android.svg" alt="Download Android universal APK" width="190" height="48"></a>
 
 ### Windows
 
-<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0-dev2/endless-minesweeper-v1.2.0-dev2-windows-x64-setup.exe"><img src="docs/badges/windows-x64.svg" alt="Download Windows x64 installer" width="190" height="48"></a>
-<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0-dev2/endless-minesweeper-v1.2.0-dev2-windows-arm64-setup.exe"><img src="docs/badges/windows-arm64.svg" alt="Download Windows ARM64 installer" width="190" height="48"></a>
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-windows-x64-setup.exe"><img src="docs/badges/windows-x64.svg" alt="Download Windows x64 installer" width="190" height="48"></a>
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-windows-arm64-setup.exe"><img src="docs/badges/windows-arm64.svg" alt="Download Windows ARM64 installer" width="190" height="48"></a>
 
 ### Linux
 
-<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0-dev2/endless-minesweeper-v1.2.0-dev2-linux-x86_64.AppImage"><img src="docs/badges/linux-x64-appimage.svg" alt="Download Linux x64 AppImage" width="190" height="48"></a>
-<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0-dev2/endless-minesweeper-v1.2.0-dev2-linux-x86_64.deb"><img src="docs/badges/linux-x64-deb.svg" alt="Download Linux x64 DEB" width="190" height="48"></a>
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-linux-x86_64.AppImage"><img src="docs/badges/linux-x64-appimage.svg" alt="Download Linux x64 AppImage" width="190" height="48"></a>
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-linux-x86_64.deb"><img src="docs/badges/linux-x64-deb.svg" alt="Download Linux x64 DEB" width="190" height="48"></a>
 <br>
-<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0-dev2/endless-minesweeper-v1.2.0-dev2-linux-arm64.AppImage"><img src="docs/badges/linux-arm64-appimage.svg" alt="Download Linux ARM64 AppImage" width="190" height="48"></a>
-<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0-dev2/endless-minesweeper-v1.2.0-dev2-linux-arm64.deb"><img src="docs/badges/linux-arm64-deb.svg" alt="Download Linux ARM64 DEB" width="190" height="48"></a>
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-linux-arm64.AppImage"><img src="docs/badges/linux-arm64-appimage.svg" alt="Download Linux ARM64 AppImage" width="190" height="48"></a>
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-linux-arm64.deb"><img src="docs/badges/linux-arm64-deb.svg" alt="Download Linux ARM64 DEB" width="190" height="48"></a>
 
 ### Web
 
-<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0-dev2/endless-minesweeper-v1.2.0-dev2-web.zip"><img src="docs/badges/web.svg" alt="Download web static bundle" width="190" height="48"></a>
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-web.zip"><img src="docs/badges/web.svg" alt="Download web static bundle" width="190" height="48"></a>
 
 </div>
 

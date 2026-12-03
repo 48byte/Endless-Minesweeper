@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "Endless Minesweeper",
   "version": "1.2.0",
-  "identifier": "com.alfareza.endlessminesweeper",
+  "identifier": "com.hexpony.minesweeper",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:5173",
