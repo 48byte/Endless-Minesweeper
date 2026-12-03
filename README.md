@@ -10,20 +10,34 @@
 
 Explore as far as you want in any direction. Your first click always clears a safe 3x3 pocket, and the board expands on demand as you pan and dig.
 
+<div align="center">
+
 ## Download
 
-Latest release: **[v1.1.0](https://github.com/alfa-reza/Endless-Minesweeper/releases/tag/v1.1.0)**
+Latest release: **[v1.2.0](https://github.com/hexpony/Endless-Minesweeper/releases/tag/v1.2.0)** · [All releases](https://github.com/hexpony/Endless-Minesweeper/releases)
 
-| Platform | Architecture | Download |
-| --- | --- | --- |
-| Android | Universal APK | [endless-minesweeper-v1.1.0-android-universal.apk](https://github.com/alfa-reza/Endless-Minesweeper/releases/download/v1.1.0/endless-minesweeper-v1.1.0-android-universal.apk) |
-| Windows | x86_64 | [endless-minesweeper-v1.1.0-windows-x64-setup.exe](https://github.com/alfa-reza/Endless-Minesweeper/releases/download/v1.1.0/endless-minesweeper-v1.1.0-windows-x64-setup.exe) |
-| Windows | ARM64 | [endless-minesweeper-v1.1.0-windows-arm64-setup.exe](https://github.com/alfa-reza/Endless-Minesweeper/releases/download/v1.1.0/endless-minesweeper-v1.1.0-windows-arm64-setup.exe) |
-| Linux | x86_64 | [AppImage](https://github.com/alfa-reza/Endless-Minesweeper/releases/download/v1.1.0/endless-minesweeper-v1.1.0-linux-x86_64.AppImage) · [.deb](https://github.com/alfa-reza/Endless-Minesweeper/releases/download/v1.1.0/endless-minesweeper-v1.1.0-linux-x86_64.deb) |
-| Linux | ARM64 | [AppImage](https://github.com/alfa-reza/Endless-Minesweeper/releases/download/v1.1.0/endless-minesweeper-v1.1.0-linux-arm64.AppImage) · [.deb](https://github.com/alfa-reza/Endless-Minesweeper/releases/download/v1.1.0/endless-minesweeper-v1.1.0-linux-arm64.deb) |
-| Web | Static bundle | [endless-minesweeper-v1.1.0-web.zip](https://github.com/alfa-reza/Endless-Minesweeper/releases/download/v1.1.0/endless-minesweeper-v1.1.0-web.zip) |
+### Android
 
-All builds are also listed on the [Releases page](https://github.com/alfa-reza/Endless-Minesweeper/releases).
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-android-universal.apk"><img src="docs/badges/android.svg" alt="Download Android universal APK" width="190" height="48"></a>
+
+### Windows
+
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-windows-x64-setup.exe"><img src="docs/badges/windows-x64.svg" alt="Download Windows x64 installer" width="190" height="48"></a>
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-windows-arm64-setup.exe"><img src="docs/badges/windows-arm64.svg" alt="Download Windows ARM64 installer" width="190" height="48"></a>
+
+### Linux
+
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-linux-x86_64.AppImage"><img src="docs/badges/linux-x64-appimage.svg" alt="Download Linux x64 AppImage" width="190" height="48"></a>
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-linux-x86_64.deb"><img src="docs/badges/linux-x64-deb.svg" alt="Download Linux x64 DEB" width="190" height="48"></a>
+<br>
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-linux-arm64.AppImage"><img src="docs/badges/linux-arm64-appimage.svg" alt="Download Linux ARM64 AppImage" width="190" height="48"></a>
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-linux-arm64.deb"><img src="docs/badges/linux-arm64-deb.svg" alt="Download Linux ARM64 DEB" width="190" height="48"></a>
+
+### Web
+
+<a href="https://github.com/hexpony/Endless-Minesweeper/releases/download/v1.2.0/endless-minesweeper-v1.2.0-web.zip"><img src="docs/badges/web.svg" alt="Download web static bundle" width="190" height="48"></a>
+
+</div>
 
 ## Screenshots
 
@@ -106,7 +120,6 @@ Licensed under the [GNU General Public License v3.0](LICENSE).
 <details>
 <summary><sub>Credits</sub></summary>
 
-- <sub>Game logo: AI-generated with GPT.</sub>
 - <sub>Code: LLM-generated with Gemini 4 Hydrogen.</sub>
 
 </details>

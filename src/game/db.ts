@@ -1,4 +1,4 @@
-import type { DifficultyId } from "./config";
+import type { CustomDifficulty, DifficultyId } from "./config";
 
 const DB_NAME = "endless-minesweeper-db";
 const DB_VERSION = 1;
@@ -11,6 +11,7 @@ export interface RunRecord {
   id?: number;
   playedAt: number;
   difficulty: DifficultyId;
+  customDifficulty?: CustomDifficulty;
   seed: string;
   score: number;
   cleared: number;

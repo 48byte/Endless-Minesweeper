@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="190" height="48" viewBox="0 0 190 48" role="img" aria-labelledby="title">
+  <title id="title">Download Windows x64 installer</title>
+  <rect x=".5" y=".5" width="189" height="47" rx="4" fill="#12171d" stroke="#45505c"/>
+  <g fill="#3df5a6"><path d="M14 13h9v10h-9zM25 13h9v10h-9zM14 25h9v10h-9zM25 25h9v10h-9z"/></g>
+  <text x="44" y="18" fill="#9aa7b8" font-family="Arial,sans-serif" font-size="9">INSTALLER · x64</text>
+  <text x="44" y="34" fill="#f0f6fc" font-family="Arial,sans-serif" font-size="15" font-weight="bold">Windows</text>
+</svg>

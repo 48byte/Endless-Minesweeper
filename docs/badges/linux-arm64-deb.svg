@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="190" height="48" viewBox="0 0 190 48" role="img" aria-labelledby="title">
+  <title id="title">Download Linux ARM64 DEB</title>
+  <rect x=".5" y=".5" width="189" height="47" rx="4" fill="#12171d" stroke="#45505c"/>
+  <g fill="none" stroke="#3df5a6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="12" y="13" width="24" height="21" rx="2"/><path d="m17 19 4 4-4 4m7 1h6"/></g>
+  <text x="44" y="18" fill="#9aa7b8" font-family="Arial,sans-serif" font-size="9">DEB · ARM64</text>
+  <text x="44" y="34" fill="#f0f6fc" font-family="Arial,sans-serif" font-size="15" font-weight="bold">Linux</text>
+</svg>

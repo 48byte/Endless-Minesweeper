@@ -430,7 +430,7 @@ export function renderWorld(
             continue;
           }
 
-          const p = reduce ? 1 : (now - chunk.stamp[i]) / REVEAL_MS;
+          const p = (now - chunk.stamp[i]) / REVEAL_MS;
           if (p <= 0) {
             animating = true;
             drawHiddenTile(ctx, X, Y, w, h, FOG_RADIUS + 1, pal);
@@ -463,7 +463,7 @@ export function renderWorld(
               ctx.save();
               ctx.globalAlpha = ease;
               ctx.translate(X + w / 2, Y + h / 2);
-              ctx.scale(0.65 + 0.35 * ease, 0.65 + 0.35 * ease);
+              if (!reduce) ctx.scale(0.65 + 0.35 * ease, 0.65 + 0.35 * ease);
               ctx.fillText(NUM_STR[n], 0, 1);
               ctx.restore();
             } else {
@@ -566,22 +566,26 @@ export function renderWorld(
   }
 
   // ---- explosion shockwave ----
-  if (o.explodedAt && !reduce) {
-    const t = (now - o.explodedAt.at) / SHOCK_MS;
-    if (t >= 0 && t < 1) {
+  if (o.explodedAt) {
+    const t = Math.max(0, now - o.explodedAt.at) / SHOCK_MS;
+    if (t < 1) {
       animating = true;
       const sx = (o.explodedAt.x + 0.5 - left) * size;
       const sy = (o.explodedAt.y + 0.5 - top) * size;
-      const e = 1 - Math.pow(1 - t, 3);
-      ctx.strokeStyle = `rgba(251, 113, 133, ${0.75 * (1 - t)})`;
-      ctx.lineWidth = Math.max(1, 6 * (1 - t));
+      const e = reduce ? 0 : 1 - Math.pow(1 - t, 3);
+      const strength = reduce ? 1 : 1 - t;
+      ctx.strokeStyle = pal.danger;
+      ctx.globalAlpha = 0.85 * strength;
+      ctx.lineWidth = Math.max(1, 6 * strength);
       ctx.beginPath();
       ctx.arc(sx, sy, size * (0.6 + e * 4.5), 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = `rgba(244, 63, 94, ${0.28 * (1 - t)})`;
+      ctx.fillStyle = pal.danger;
+      ctx.globalAlpha = 0.28 * strength;
       ctx.beginPath();
       ctx.arc(sx, sy, size * (0.6 + e * 2.2), 0, Math.PI * 2);
       ctx.fill();
+      ctx.globalAlpha = 1;
     }
   }
 

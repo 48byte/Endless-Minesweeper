@@ -221,6 +221,9 @@ export class Game {
       void recordRun({
         playedAt: Date.now(),
         difficulty: id,
+        customDifficulty: id === "custom"
+          ? { minePercent: Math.round(this.difficulty.density * 100), lives: this.difficulty.lives }
+          : undefined,
         seed: this.seedLabel,
         score: this.score,
         cleared: this.world.revealedTotal,

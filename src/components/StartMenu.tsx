@@ -1,5 +1,4 @@
 import {
-  ChevronDown,
   Dices,
   Heart,
   HelpCircle,
@@ -12,7 +11,7 @@ import {
 } from "lucide-react";
 import { useRef, useState, useSyncExternalStore } from "react";
 import { sfx } from "../game/audio";
-import { DIFFICULTIES, getDifficulty, type DifficultyId } from "../game/config";
+import { CUSTOM_LIMITS, DIFFICULTIES, getDifficulty, type Difficulty, type DifficultyId } from "../game/config";
 import { randomSeedLabel } from "../game/seed";
 import { loadSave, patchSave, subscribeSave } from "../game/storage";
 import { HelpModal } from "./HelpModal";
@@ -22,7 +21,7 @@ import { MenuBackdrop } from "./MenuBackdrop";
 import { SettingsModal } from "./SettingsModal";
 
 interface Props {
-  onPlay: (difficulty: DifficultyId, seedLabel: string) => void;
+  onPlay: (difficulty: Difficulty, seedLabel: string) => void;
 }
 
 const fmt = (n: number) => n.toLocaleString("en-US");
@@ -30,26 +29,27 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 export function StartMenu({ onPlay }: Props) {
   const save = useSyncExternalStore(subscribeSave, loadSave);
   const [difficulty, setDifficulty] = useState<DifficultyId>(save.difficulty);
+  const [customDifficulty, setCustomDifficulty] = useState(save.customDifficulty);
   const [seedText, setSeedText] = useState("");
   const [modal, setModal] = useState<"none" | "help" | "settings" | "history">("none");
   const playRef = useRef<HTMLButtonElement>(null);
 
-  const selected = getDifficulty(difficulty);
+  const selected = getDifficulty(difficulty, customDifficulty);
   const bestScore = save.best[difficulty] ?? 0;
   const bestCleared = save.bestCleared[difficulty] ?? 0;
 
   const start = () => {
     sfx.unlock();
     sfx.click();
-    patchSave({ difficulty });
-    onPlay(difficulty, seedText.trim() || randomSeedLabel());
+    patchSave({ difficulty, customDifficulty });
+    onPlay(selected, seedText.trim() || randomSeedLabel());
   };
 
   const pick = (id: DifficultyId) => {
     sfx.unlock();
     sfx.click();
     setDifficulty(id);
-    patchSave({ difficulty: id });
+    patchSave({ difficulty: id, customDifficulty });
   };
 
   const toggleMute = () => {
@@ -114,37 +114,47 @@ export function StartMenu({ onPlay }: Props) {
             className="animate-rise surface w-full rounded-md p-4 sm:p-5"
             aria-label="Game setup"
           >
-            {/* Difficulty dropdown */}
-            <div className="flex items-center justify-between gap-2">
-              <label
-                htmlFor="difficulty-select"
-                className="text-[12px] font-bold tracking-wider text-muted uppercase"
-              >
+            <fieldset>
+              <legend className="mb-1.5 text-[12px] font-bold tracking-wider text-muted uppercase">
                 Difficulty
-              </label>
-              <span className="text-[12.5px] font-medium text-ink">{selected.tagline}</span>
-            </div>
-
-            <div className="relative mt-1.5">
-              <select
-                id="difficulty-select"
-                value={difficulty}
-                onChange={(e) => pick(e.target.value as DifficultyId)}
-                className="focus-ring lcd-well min-h-[44px] w-full cursor-pointer appearance-none rounded-[5px] pr-10 pl-3.5 text-[15px] font-semibold text-ink"
-              >
+              </legend>
+              <div className="grid grid-cols-2 gap-2">
                 {DIFFICULTIES.map((d) => (
-                  <option key={d.id} value={d.id}>
-                    {d.name} — {Math.round(d.density * 100)}% mines · {d.lives}{" "}
-                    {d.lives === 1 ? "life" : "lives"} · ×{d.multiplier}
-                  </option>
+                  <label key={d.id} className={`lcd-well flex min-h-11 cursor-pointer items-center gap-2 rounded-[5px] px-2 py-1 text-[13px] ${d.id === "custom" ? "col-span-2" : ""}`}>
+                    <input
+                      type="radio"
+                      name="difficulty"
+                      value={d.id}
+                      checked={difficulty === d.id}
+                      onChange={() => pick(d.id)}
+                    />
+                    <span className="flex-1">{d.name}</span>
+                    {d.id === "custom" && <span aria-hidden="true" className="text-muted">Set mines and lives</span>}
+                  </label>
                 ))}
-              </select>
-              <ChevronDown
-                size={18}
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-muted"
-              />
-            </div>
+              </div>
+              {difficulty === "custom" && (
+                <div className="mt-2 grid grid-cols-2 gap-2 text-[13px]">
+                  {(["minePercent", "lives"] as const).map((key) => (
+                    <label key={key} className="lcd-well grid min-w-0 gap-1 rounded-[5px] px-2 py-1">
+                      <span className="flex flex-wrap justify-between gap-x-1">
+                        {key === "minePercent" ? "Mine density" : "Lives"}
+                        <span className="font-mono text-mint">
+                          {customDifficulty[key]}{key === "minePercent" ? "%" : ""}
+                        </span>
+                      </span>
+                      <input
+                        className="min-h-7 w-full"
+                        type="range"
+                        {...CUSTOM_LIMITS[key]}
+                        value={customDifficulty[key]}
+                        onChange={(e) => setCustomDifficulty({ ...customDifficulty, [key]: e.currentTarget.valueAsNumber })}
+                      />
+                    </label>
+                  ))}
+                </div>
+              )}
+            </fieldset>
 
             {/* Compact LCD stats row for chosen difficulty */}
             <div className="lcd-well mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-[5px] px-3 py-2 text-[12.5px]">
@@ -154,7 +164,7 @@ export function StartMenu({ onPlay }: Props) {
                     <Heart key={i} size={13} fill="currentColor" aria-hidden="true" />
                   ))}
                 </span>
-                <span className="font-mono text-muted">×{selected.multiplier} pts</span>
+                <span className="font-mono text-muted">{Math.round(selected.density * 100)}% mines · ×{selected.multiplier}</span>
               </span>
               <span className="flex items-center gap-1 font-mono font-bold text-flag">
                 <Trophy size={13} aria-hidden="true" />

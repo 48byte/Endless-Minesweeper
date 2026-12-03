@@ -148,6 +148,11 @@ export function HistoryModal({ onClose }: Props) {
                       <div className="mt-0.5 truncate font-mono text-[11px] text-muted">
                         {fmtNum(r.cleared)} tiles · {fmtTime(r.durationMs)} · {r.seed}
                       </div>
+                      {r.customDifficulty && (
+                        <div className="text-[11px] text-muted">
+                          {r.customDifficulty.minePercent}% mines · {r.customDifficulty.lives} lives
+                        </div>
+                      )}
                     </div>
                     <div className="shrink-0 text-right font-mono text-[11px] text-muted">
                       {fmtDate(r.playedAt)}

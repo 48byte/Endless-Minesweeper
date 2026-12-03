@@ -521,7 +521,7 @@ function GameCanvasImpl({
         lastVersion = game.version;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         animating = renderWorld(ctx, game.world, camera, {
-          now,
+          now: performance.now(),
           hover: hoverRef.current,
           cursor: live.current.inputEnabled ? cursor : null,
           press,

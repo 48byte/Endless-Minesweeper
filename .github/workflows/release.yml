@@ -58,6 +58,7 @@ jobs:
           NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: |
           npx tauri android init --ci
+          cp -R src-tauri/icons/android/. src-tauri/gen/android/app/src/main/res/
           npx tauri android build --apk
           UNSIGNED_APK=$(find src-tauri/gen/android/app/build/outputs/apk -name "*universal*unsigned.apk" | head -n 1)
           if [ -z "$UNSIGNED_APK" ]; then
@@ -69,7 +70,7 @@ jobs:
             -alias endless \
             -keyalg RSA -keysize 2048 -validity 10000 \
             -storepass endless123 -keypass endless123 \
-            -dname "CN=Endless Minesweeper, O=alfa-reza, C=ID"
+            -dname "CN=Endless Minesweeper, O=HexPony, C=ID"
           BUILD_TOOLS_DIR="${ANDROID_HOME}/build-tools/35.0.0"
           "${BUILD_TOOLS_DIR}/zipalign" -f -p 4 "$UNSIGNED_APK" artifacts/aligned.apk
           "${BUILD_TOOLS_DIR}/apksigner" sign \

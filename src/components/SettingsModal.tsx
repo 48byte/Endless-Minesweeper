@@ -140,7 +140,7 @@ export function SettingsPanel() {
       <ToggleRow
         icon={<Sparkles size={16} />}
         title="Reduce motion &amp; shake"
-        description="Disable camera shake, particles, and pulses"
+        description="Disable camera shake, particles, and pulses; keep tile fades"
         checked={save.reduceMotion}
         onToggle={() => {
           sfx.click();
@@ -189,7 +189,7 @@ export function SettingsPanel() {
       {/* GitHub repository & subtle open-source license */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#353b47] pt-3 text-[12.5px]">
         <a
-          href="https://github.com/alfa-reza/Endless-Minesweeper"
+          href="https://github.com/hexpony/Endless-Minesweeper"
           target="_blank"
           rel="noopener noreferrer"
           onClick={() => sfx.click()}

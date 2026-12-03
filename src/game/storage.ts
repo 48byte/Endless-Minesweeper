@@ -1,4 +1,4 @@
-import { DIFFICULTIES, type DifficultyId } from "./config";
+import { CUSTOM_LIMITS, DEFAULT_CUSTOM, DIFFICULTIES, type CustomDifficulty, type DifficultyId } from "./config";
 import { dbGetState, dbPutState } from "./db";
 
 const KEY = "endless-minesweeper:v1";
@@ -9,6 +9,7 @@ export interface SaveData {
   games: number;
   muted: boolean;
   difficulty: DifficultyId;
+  customDifficulty: CustomDifficulty;
   musicVolume: number;
   sfxVolume: number;
   haptics: boolean;
@@ -42,6 +43,7 @@ const defaults = (): SaveData => ({
   games: 0,
   muted: false,
   difficulty: "normal",
+  customDifficulty: DEFAULT_CUSTOM,
   musicVolume: 0.65,
   sfxVolume: 0.85,
   haptics: true,
@@ -57,6 +59,14 @@ export function normalizeSave(raw: unknown): SaveData {
   const diff = typeof raw.difficulty === "string" && VALID_DIFFICULTIES.has(raw.difficulty)
     ? (raw.difficulty as DifficultyId)
     : base.difficulty;
+  const custom = isRecord(raw.customDifficulty) ? raw.customDifficulty : {};
+  const customValue = (key: keyof CustomDifficulty) => {
+    const value = custom[key];
+    const { min, max } = CUSTOM_LIMITS[key];
+    return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max
+      ? value
+      : DEFAULT_CUSTOM[key];
+  };
   return {
     best: sanitizeScoreMap(raw.best),
     bestCleared: sanitizeScoreMap(raw.bestCleared),
@@ -66,6 +76,7 @@ export function normalizeSave(raw: unknown): SaveData {
         : base.games,
     muted: typeof raw.muted === "boolean" ? raw.muted : base.muted,
     difficulty: diff,
+    customDifficulty: { minePercent: customValue("minePercent"), lives: customValue("lives") },
     musicVolume: clamp01(raw.musicVolume, base.musicVolume),
     sfxVolume: clamp01(raw.sfxVolume, base.sfxVolume),
     haptics: typeof raw.haptics === "boolean" ? raw.haptics : base.haptics,

@@ -1,4 +1,12 @@
-export type DifficultyId = "easy" | "normal" | "hard" | "insane";
+export type DifficultyId = "easy" | "normal" | "hard" | "insane" | "custom";
+
+export const CUSTOM_LIMITS = {
+  minePercent: { min: 5, max: 35 },
+  lives: { min: 1, max: 5 },
+};
+
+export const DEFAULT_CUSTOM = { minePercent: 15, lives: 3 };
+export type CustomDifficulty = typeof DEFAULT_CUSTOM;
 
 export interface Difficulty {
   id: DifficultyId;
@@ -49,10 +57,22 @@ export const DIFFICULTIES: Difficulty[] = [
     tagline: "One mistake and it's over",
     accent: "#fb7185",
   },
+  {
+    id: "custom",
+    name: "Custom",
+    density: DEFAULT_CUSTOM.minePercent / 100,
+    lives: DEFAULT_CUSTOM.lives,
+    multiplier: 1,
+    tagline: "Set mines and lives",
+    accent: "#c4b5fd",
+  },
 ];
 
-export const getDifficulty = (id: DifficultyId): Difficulty =>
-  DIFFICULTIES.find((d) => d.id === id) ?? DIFFICULTIES[1];
+export function getDifficulty(id: DifficultyId, custom = DEFAULT_CUSTOM): Difficulty {
+  const preset = DIFFICULTIES.find((d) => d.id === id) ?? DIFFICULTIES[1];
+  if (id !== "custom") return preset;
+  return { ...preset, density: custom.minePercent / 100, lives: custom.lives };
+}
 
 export interface BoardPalette {
   base: string;

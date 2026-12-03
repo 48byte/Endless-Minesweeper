@@ -119,6 +119,7 @@ export function GameScreen({ difficulty, seedLabel, onNewRound, onRetrySeed, onM
           camera.cancelFlight();
           break;
         case "gameover":
+          sfx.setMusicMode("over");
           sfx.gameOver();
           overTimer = window.setTimeout(() => {
             if (overlayRef.current === "none") setOverlay("over");
@@ -204,7 +205,8 @@ export function GameScreen({ difficulty, seedLabel, onNewRound, onRetrySeed, onM
       {hurt && (
         <div
           onAnimationEnd={() => setHurt(false)}
-          className="animate-hurt pointer-events-none absolute inset-0 bg-danger/25"
+          className="animate-hurt pointer-events-none absolute inset-0"
+          style={{ backgroundColor: "rgba(248, 113, 113, 0.25)" }}
         />
       )}
 

@@ -94,11 +94,11 @@ export function Minimap({ game, camera, highContrast }: Props) {
   }
 
   return (
-    <div className="relative">
+    <div className={compact ? "relative h-11 w-11 shrink-0" : "relative"}>
       <div
         className={
           compact
-            ? "surface absolute right-0 bottom-0 z-20 overflow-hidden rounded-md p-1"
+            ? "surface absolute right-0 bottom-[calc(100%+0.5rem)] z-20 overflow-hidden rounded-md p-1"
             : "surface relative overflow-hidden rounded-md p-1"
         }
       >
@@ -110,7 +110,7 @@ export function Minimap({ game, camera, highContrast }: Props) {
               setOpenCompact(false);
             }}
             aria-label="Collapse minimap"
-            className="focus-ring absolute top-1.5 right-1.5 z-10 grid h-7 w-7 cursor-pointer place-items-center rounded-md border border-[#353b47] bg-[#191c22]/95 text-ink"
+            className="focus-ring absolute top-1.5 right-1.5 z-10 grid h-11 w-11 cursor-pointer place-items-center rounded-md border border-[#353b47] bg-[#191c22]/95 text-ink"
           >
             <X size={14} aria-hidden="true" />
           </button>

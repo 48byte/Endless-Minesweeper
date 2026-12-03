@@ -3,32 +3,44 @@ import { loadSave } from "./storage";
 export type MusicMode = "menu" | "playing" | "over";
 
 /**
- * Clean procedural Web Audio engine:
- * - Master bus with DynamicsCompressorNode for clip-free loudness.
- * - Separate Music (with MusicDuck) and SFX buses with squared slider-to-gain mapping.
- * - Calm lo-fi felt-pad + sparse bell-piano BGM (76 BPM) with tension bass layer.
- * - Crisp, steady-pitch tactile SFX (no harsh sci-fi sweeps or static hum).
+ * Procedural Web Audio engine with a 16-bar, 92 BPM loop, adaptive tension,
+ * pitch-based reveal combos, stereo echo, reverb, and master compression.
  */
 
-const BPM = 76;
-const STEP_SEC = 60 / BPM / 2; // eighth-note grid (~0.395s)
+const BPM = 92;
+const STEP_SEC = 60 / BPM / 4; // Sixteenth-note grid.
+const SWING = STEP_SEC * 0.16;
+const COMBO_WINDOW = 1.4;
+const hz = (midi: number) => 440 * Math.pow(2, (midi - 69) / 12);
 
-const CHORDS: ReadonlyArray<readonly [number, number, number, number]> = [
-  [146.83, 220.0, 261.63, 329.63], // Dm9
-  [116.54, 174.61, 220.0, 293.66], // Bbmaj7
-  [174.61, 220.0, 261.63, 329.63], // Fmaj7
-  [110.0, 164.81, 220.0, 261.63],  // Am7
+interface Bar {
+  bass: number;
+  keys: readonly number[];
+  lead: ReadonlyArray<readonly [step: number, midi: number]>;
+}
+
+const SONG: readonly Bar[] = [
+  // Section A: main theme.
+  { bass: 38, keys: [53, 57, 60, 64], lead: [[0, 69], [3, 72], [6, 74], [10, 76], [12, 74]] },
+  { bass: 34, keys: [53, 57, 58, 62], lead: [[2, 77], [4, 74], [8, 72], [14, 69]] },
+  { bass: 41, keys: [52, 57, 60, 67], lead: [[0, 72], [3, 76], [6, 79], [10, 76], [12, 72]] },
+  { bass: 36, keys: [52, 55, 60, 62], lead: [[2, 74], [6, 72], [8, 67]] },
+  { bass: 38, keys: [53, 57, 60, 64], lead: [[0, 69], [3, 72], [6, 74], [10, 76], [12, 81]] },
+  { bass: 34, keys: [53, 57, 58, 62], lead: [[2, 79], [4, 77], [8, 74], [11, 72], [14, 74]] },
+  { bass: 41, keys: [52, 57, 60, 67], lead: [[0, 76], [4, 72], [7, 69], [10, 72]] },
+  { bass: 36, keys: [52, 55, 58, 62], lead: [[0, 74], [12, 67], [14, 69]] },
+  // Section B: opens up before returning to the main theme.
+  { bass: 43, keys: [53, 58, 62, 69], lead: [[0, 82], [6, 81], [8, 77], [12, 74]] },
+  { bass: 36, keys: [52, 58, 62, 69], lead: [[0, 79], [3, 76], [6, 74], [10, 76]] },
+  { bass: 41, keys: [53, 57, 60, 64], lead: [[0, 81], [6, 79], [8, 76], [12, 72]] },
+  { bass: 38, keys: [53, 57, 60, 64], lead: [[2, 74], [4, 76], [6, 77], [10, 69]] },
+  { bass: 43, keys: [53, 58, 62, 69], lead: [[0, 82], [3, 81], [6, 77], [8, 79], [12, 81]] },
+  { bass: 36, keys: [52, 58, 62, 69], lead: [[0, 84], [6, 79], [10, 76], [12, 74]] },
+  { bass: 34, keys: [53, 57, 58, 62], lead: [[0, 77], [4, 74], [8, 70], [12, 72]] },
+  { bass: 33, keys: [55, 57, 62, 64], lead: [[0, 76], [8, 73], [12, 69], [14, 73]] },
 ];
 
-const MELODY_POOL: ReadonlyArray<readonly number[]> = [
-  [440.0, 523.25, 587.33, 659.25],
-  [440.0, 523.25, 587.33, 698.46],
-  [392.0, 440.0, 523.25, 659.25],
-  [329.63, 392.0, 440.0, 523.25],
-];
-
-// Sparse rhythmic hits across a 16-step phrase (leaves natural breathing room)
-const MELODY_STEPS = new Set([0, 3, 6, 10, 12]);
+const COMBO_SCALE = [65, 67, 69, 72, 74, 77, 79, 81, 84, 86, 89] as const;
 
 class AudioEngine {
   private ctx: AudioContext | null = null;
@@ -37,6 +49,8 @@ class AudioEngine {
   private duckGain: GainNode | null = null;
   private sfxGain: GainNode | null = null;
   private delaySend: GainNode | null = null;
+  private reverbSend: GainNode | null = null;
+  private sfxVerb: GainNode | null = null;
   private noiseBuf: AudioBuffer | null = null;
 
   private _muted: boolean;
@@ -50,7 +64,8 @@ class AudioEngine {
   private stepIndex = 0;
   private unlocked = false;
   private resumePromise: Promise<void> | null = null;
-  private lastRevealVariant = -1;
+  private combo = 0;
+  private lastRevealAt = -10;
 
   constructor() {
     const save = loadSave();
@@ -120,11 +135,11 @@ class AudioEngine {
 
   private createGraph(ctx: AudioContext) {
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14;
-    comp.knee.value = 8;
-    comp.ratio.value = 4;
-    comp.attack.value = 0.004;
-    comp.release.value = 0.22;
+    comp.threshold.value = -12;
+    comp.knee.value = 6;
+    comp.ratio.value = 6;
+    comp.attack.value = 0.003;
+    comp.release.value = 0.2;
 
     const master = ctx.createGain();
     const duck = ctx.createGain();
@@ -132,20 +147,38 @@ class AudioEngine {
     const sfxBus = ctx.createGain();
 
     const delay = ctx.createDelay(1.0);
-    delay.delayTime.value = STEP_SEC;
+    delay.delayTime.value = STEP_SEC * 3;
     const fb = ctx.createGain();
-    fb.gain.value = 0.24;
+    fb.gain.value = 0.3;
     const delayFilter = ctx.createBiquadFilter();
     delayFilter.type = "lowpass";
-    delayFilter.frequency.value = 1400;
+    delayFilter.frequency.value = 2200;
     const send = ctx.createGain();
-    send.gain.value = 0.28;
+    send.gain.value = 0.3;
 
     send.connect(delay);
     delay.connect(delayFilter);
     delayFilter.connect(fb);
     fb.connect(delay);
     delayFilter.connect(music);
+
+    // Separate wet returns keep the music and SFX volume sliders independent.
+    const irLen = Math.floor(ctx.sampleRate * 1.8);
+    const impulse = ctx.createBuffer(2, irLen, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = impulse.getChannelData(ch);
+      for (let i = 0; i < irLen; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLen, 3);
+    }
+    const makeVerb = (out: AudioNode, level: number) => {
+      const input = ctx.createGain();
+      input.gain.value = level;
+      const convolver = ctx.createConvolver();
+      convolver.buffer = impulse;
+      input.connect(convolver).connect(out);
+      return input;
+    };
+    this.reverbSend = makeVerb(music, 0.5);
+    this.sfxVerb = makeVerb(sfxBus, 0.45);
 
     music.connect(duck);
     duck.connect(master);
@@ -159,7 +192,7 @@ class AudioEngine {
     this.sfxGain = sfxBus;
     this.delaySend = send;
 
-    const len = ctx.sampleRate;
+    const len = ctx.sampleRate * 2;
     const buf = ctx.createBuffer(1, len, ctx.sampleRate);
     const data = buf.getChannelData(0);
     for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
@@ -173,10 +206,10 @@ class AudioEngine {
     const now = this.ctx.currentTime;
     const m = this._muted ? 0 : this._musicVol * this._musicVol;
     const s = this._muted ? 0 : this._sfxVol * this._sfxVol;
-    const modeScale = this._mode === "menu" ? 0.72 : this._mode === "over" ? 0.5 : 1.0;
+    const modeScale = this._mode === "menu" ? 0.85 : this._mode === "over" ? 0.6 : 1.0;
 
     this.masterGain.gain.setTargetAtTime(this._muted ? 0 : 0.95, now, 0.02);
-    this.musicGain.gain.setTargetAtTime(m * 0.45 * modeScale, now, 0.08);
+    this.musicGain.gain.setTargetAtTime(m * 1.5 * modeScale, now, 0.08);
     this.sfxGain.gain.setTargetAtTime(s * 0.95, now, 0.015);
   }
 
@@ -187,8 +220,13 @@ class AudioEngine {
         window.AudioContext ??
         (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
       if (!Ctor) return null;
-      this.ctx = new Ctor();
-      this.createGraph(this.ctx);
+      try {
+        this.ctx = new Ctor();
+        this.createGraph(this.ctx);
+      } catch {
+        void this.ctx?.close().catch(() => undefined);
+        this.ctx = null;
+      }
     }
     return this.ctx;
   }
@@ -256,7 +294,8 @@ class AudioEngine {
   private startScheduler() {
     if (this.schedulerId || !this.ctx || this._muted || this._musicVol <= 0) return;
     this.nextStepAt = this.ctx.currentTime + 0.06;
-    this.schedulerId = window.setInterval(() => this.tickMusic(), 120);
+    this.tickMusic();
+    this.schedulerId = window.setInterval(() => this.tickMusic(), 60);
   }
 
   private stopScheduler() {
@@ -269,6 +308,8 @@ class AudioEngine {
   private tickMusic() {
     const ctx = this.ctx;
     if (!ctx || ctx.state !== "running" || this._muted || this._musicVol <= 0) return;
+    // Avoid scheduling a burst of old notes after the main thread stalls.
+    if (this.nextStepAt < ctx.currentTime) this.nextStepAt = ctx.currentTime + 0.02;
     const horizon = ctx.currentTime + 0.28;
     while (this.nextStepAt < horizon) {
       this.scheduleStep(ctx, this.stepIndex, this.nextStepAt);
@@ -277,92 +318,141 @@ class AudioEngine {
     }
   }
 
-  private scheduleStep(ctx: AudioContext, step: number, t: number) {
-    if (!this.musicGain) return;
-    const bar = Math.floor(step / 16) % CHORDS.length;
-    const stepInBar = step % 16;
-    const chord = CHORDS[bar];
+  private scheduleStep(ctx: AudioContext, step: number, time: number) {
+    const music = this.musicGain;
+    if (!music) return;
+    const loop = Math.floor(step / (16 * SONG.length));
+    const bar = SONG[Math.floor(step / 16) % SONG.length];
+    const s = step % 16;
+    const t = time + (s % 2 === 1 ? SWING : 0);
+    const playing = this._mode === "playing";
+    const over = this._mode === "over";
+    const tension = playing ? this._tension : 0;
 
-    // 1) Warm felt-piano / pad chord at phrase start
-    if (stepInBar === 0) {
-      const padDur = STEP_SEC * 16.2;
-      for (let i = 0; i < chord.length; i++) {
-        const osc = ctx.createOscillator();
-        const filter = ctx.createBiquadFilter();
-        const g = ctx.createGain();
-        osc.type = i === 0 ? "triangle" : "sine";
-        osc.frequency.setValueAtTime(chord[i], t);
-
-        filter.type = "lowpass";
-        filter.frequency.setValueAtTime(950, t);
-        filter.frequency.exponentialRampToValueAtTime(340, t + padDur);
-
-        const peak = i === 0 ? 0.14 : 0.065;
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(peak, t + 0.18);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + padDur);
-
-        osc.connect(filter).connect(g).connect(this.musicGain);
-        osc.start(t);
-        osc.stop(t + padDur + 0.04);
-      }
+    if (s === 0) {
+      bar.keys.forEach((n, i) => this.pad(ctx, hz(n), t, STEP_SEC * 16, 0.022, i % 2 ? 0.5 : -0.5));
+    }
+    if (over) {
+      if (s === 0 || s === 8) this.marimba(ctx, hz(bar.keys[s === 0 ? 3 : 1] + 12), t, 0.07, 0.2);
+      return;
+    }
+    if (s === 0 || s === 7 || (playing && s === 10)) {
+      const amp = s === 0 ? 0.06 : 0.04;
+      bar.keys.forEach((n, i) =>
+        this.keys(ctx, hz(n), t + i * 0.012, s === 0 ? 1.0 : 0.45, amp, -0.35 + i * 0.23),
+      );
+    }
+    for (const [at, midi] of bar.lead) {
+      if (at !== s || (!playing && at % 4 !== 0)) continue;
+      this.marimba(ctx, hz(midi), t, playing ? 0.13 : 0.085, 0.18);
+      if (playing && loop % 2 === 1 && s % 8 === 0) this.marimba(ctx, hz(midi + 12), t + STEP_SEC, 0.04, -0.4);
+    }
+    if (!playing) {
+      if (s % 4 === 2) this.marimba(ctx, hz(bar.keys[(s >> 2) % 4] + 12), t, 0.035, -0.3);
+      return;
     }
 
-    // 2) Sparse bell-piano melody in playing mode (breathes naturally)
-    if (this._mode === "playing" && MELODY_STEPS.has(stepInBar)) {
-      const pool = MELODY_POOL[bar];
-      const idx = (bar + stepInBar) % pool.length;
-      this.scheduleBellNote(ctx, pool[idx], t, 0.55, 0.12);
+    if (s === 0) this.bass(ctx, hz(bar.bass), t, 0.42, 0.2);
+    if (s === 6) this.bass(ctx, hz(bar.bass), t, 0.18, 0.13);
+    if (s === 10) this.bass(ctx, hz(bar.bass + 12), t, 0.2, 0.11);
+    if (s === 14) this.bass(ctx, hz(bar.bass + 7), t, 0.2, 0.12);
+    if (s === 0 || s === 10 || (tension >= 1 && s === 7)) this.kick(ctx, music, t, 0.3);
+    if (s === 4 || s === 12) this.noiseHit(ctx, music, t, "bandpass", 1800, 0.13, 0.12, 0.05);
+    if (s % 2 === 0 || tension >= 1) {
+      this.noiseHit(ctx, music, t, "highpass", 7500, s % 4 === 2 ? 0.07 : 0.035, 0.045, 0.3);
     }
-
-    // 3) Subtle warm bass pulse only when tension >= 1
-    if (this._mode === "playing" && this._tension >= 1 && stepInBar % 4 === 0) {
-      const root = chord[0] * 0.5;
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(root, t);
-      const amp = this._tension >= 2 ? 0.2 : 0.11;
-      g.gain.setValueAtTime(0.0001, t);
-      g.gain.exponentialRampToValueAtTime(amp, t + 0.025);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
-      osc.connect(g).connect(this.musicGain);
-      osc.start(t);
-      osc.stop(t + 0.48);
+    if (tension >= 1 && s % 2 === 1) {
+      this.keys(ctx, hz(bar.keys[(s >> 1) % 4] + 12), t, 0.14, 0.03, s % 4 === 1 ? 0.6 : -0.6);
+    }
+    if (tension >= 2) {
+      if (s % 8 === 0) this.kick(ctx, music, t, 0.34);
+      if (s % 8 === 2) this.kick(ctx, music, t, 0.22);
+      if (s % 4 === 0) this.tone(ctx, music, hz(s % 8 === 0 ? 93 : 88), t, 0.05, 0.035, "square", 0.45);
     }
   }
 
-  private scheduleBellNote(ctx: AudioContext, freq: number, t: number, dur: number, amp: number) {
+  private route(ctx: AudioContext, node: AudioNode, bus: AudioNode, pan: number, verb: number) {
+    let output = node;
+    if (typeof ctx.createStereoPanner === "function") {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = pan;
+      output = node.connect(panner);
+    }
+    output.connect(bus);
+    const input = bus === this.musicGain ? this.reverbSend : this.sfxVerb;
+    if (verb > 0 && input) {
+      const send = ctx.createGain();
+      send.gain.value = verb;
+      output.connect(send).connect(input);
+    }
+  }
+
+  private envelope(ctx: AudioContext, t: number, amp: number, attack: number, dur: number) {
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.exponentialRampToValueAtTime(amp, t + attack);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    return gain;
+  }
+
+  private pad(ctx: AudioContext, freq: number, t: number, dur: number, amp: number, pan: number) {
     if (!this.musicGain) return;
-    const osc = ctx.createOscillator();
-    const overtone = ctx.createOscillator();
-    const overGain = ctx.createGain();
     const filter = ctx.createBiquadFilter();
-    const g = ctx.createGain();
-
-    osc.type = "sine";
-    osc.frequency.setValueAtTime(freq, t);
-    overtone.type = "sine";
-    overtone.frequency.setValueAtTime(freq * 2, t);
-    overGain.gain.setValueAtTime(0.15, t);
-
     filter.type = "lowpass";
-    filter.frequency.setValueAtTime(1600, t);
-    filter.frequency.exponentialRampToValueAtTime(520, t + dur);
+    filter.frequency.value = this._mode === "over" ? 500 : 900;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(amp, t + 0.5);
+    gain.gain.setValueAtTime(amp, t + dur - 0.3);
+    gain.gain.linearRampToValueAtTime(0.0001, t + dur + 0.35);
+    for (const detune of [-7, 7]) {
+      const osc = ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.value = freq;
+      osc.detune.value = detune;
+      osc.connect(filter);
+      osc.start(t);
+      osc.stop(t + dur + 0.4);
+    }
+    filter.connect(gain);
+    this.route(ctx, gain, this.musicGain, pan, 0.4);
+  }
 
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(amp, t + 0.012);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  private keys(ctx: AudioContext, freq: number, t: number, dur: number, amp: number, pan: number) {
+    if (!this.musicGain) return;
+    const carrier = ctx.createOscillator();
+    const modulator = ctx.createOscillator();
+    const depth = ctx.createGain();
+    carrier.frequency.value = freq;
+    modulator.frequency.value = freq;
+    depth.gain.setValueAtTime(freq * 1.4, t);
+    depth.gain.exponentialRampToValueAtTime(freq * 0.1, t + dur);
+    modulator.connect(depth).connect(carrier.frequency);
+    const gain = this.envelope(ctx, t, amp, 0.008, dur);
+    carrier.connect(gain);
+    this.route(ctx, gain, this.musicGain, pan, 0.3);
+    for (const osc of [carrier, modulator]) {
+      osc.start(t);
+      osc.stop(t + dur + 0.03);
+    }
+  }
 
-    osc.connect(filter);
-    overtone.connect(overGain).connect(filter);
-    filter.connect(g).connect(this.musicGain);
-    if (this.delaySend) g.connect(this.delaySend);
+  private marimba(ctx: AudioContext, freq: number, t: number, amp: number, pan: number) {
+    if (!this.musicGain) return;
+    this.tone(ctx, this.musicGain, freq, t, 0.5, amp, "sine", pan, 0.35);
+    this.tone(ctx, this.musicGain, freq * 4, t, 0.07, amp * 0.28, "sine", pan, 0.1);
+    if (this.delaySend) this.tone(ctx, this.delaySend, freq, t, 0.2, amp * 0.8, "sine", pan, 0);
+  }
 
-    osc.start(t);
-    overtone.start(t);
-    osc.stop(t + dur + 0.04);
-    overtone.stop(t + dur + 0.04);
+  private bass(ctx: AudioContext, freq: number, t: number, dur: number, amp: number) {
+    if (!this.musicGain) return;
+    this.tone(ctx, this.musicGain, freq, t, dur, amp, "sine", 0, 0);
+    // Keep the bass audible on phone speakers.
+    this.tone(ctx, this.musicGain, freq * 2, t, dur, amp * 0.35, "triangle", 0, 0);
+  }
+
+  private kick(ctx: AudioContext, bus: GainNode, t: number, amp: number) {
+    this.tone(ctx, bus, 130, t, 0.22, amp, "sine", 0, 0, 44);
   }
 
   private duckMusic(holdSec: number) {
@@ -373,139 +463,179 @@ class AudioEngine {
     this.duckGain.gain.setTargetAtTime(1.0, now + holdSec, 0.25);
   }
 
-  // ---- Clean Tactile SFX Helpers ----
-  private chime(
+  private tone(
     ctx: AudioContext,
     bus: GainNode,
     freq: number,
+    t: number,
     dur: number,
-    gain: number,
-    delay = 0,
+    amp: number,
     type: OscillatorType = "sine",
+    pan = 0,
+    verb = 0.15,
+    glideTo?: number,
   ) {
-    const t = ctx.currentTime + delay;
     const osc = ctx.createOscillator();
-    const g = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, t);
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(gain, t + 0.005);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(g).connect(bus);
+    if (glideTo) osc.frequency.exponentialRampToValueAtTime(glideTo, t + dur);
+    const gain = this.envelope(ctx, t, amp, 0.005, dur);
+    osc.connect(gain);
+    this.route(ctx, gain, bus, pan, verb);
     osc.start(t);
     osc.stop(t + dur + 0.02);
   }
 
-  private microClick(ctx: AudioContext, bus: GainNode, centerHz: number, gain: number, dur = 0.016) {
+  private noiseHit(
+    ctx: AudioContext,
+    bus: GainNode,
+    t: number,
+    type: BiquadFilterType,
+    freq: number,
+    amp: number,
+    dur: number,
+    pan = 0,
+    verb = 0.15,
+    sweepTo?: number,
+  ) {
     if (!this.noiseBuf) return;
-    const t = ctx.currentTime;
     const src = ctx.createBufferSource();
     src.buffer = this.noiseBuf;
     const filter = ctx.createBiquadFilter();
-    filter.type = "bandpass";
-    filter.frequency.setValueAtTime(centerHz, t);
-    filter.Q.value = 1.6;
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(gain, t);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(filter).connect(g).connect(bus);
-    src.start(t, Math.random() * 0.4, dur + 0.02);
+    filter.type = type;
+    filter.frequency.setValueAtTime(freq, t);
+    if (sweepTo) filter.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
+    filter.Q.value = type === "bandpass" ? 1.4 : 0.7;
+    const gain = this.envelope(ctx, t, amp, 0.002, dur);
+    src.connect(filter).connect(gain);
+    this.route(ctx, gain, bus, pan, verb);
+    src.start(t, Math.random() * Math.max(0, 1.9 - dur), dur + 0.02);
   }
 
   // ---- Public SFX Events ----
   click() {
     this.withSfx((ctx, bus) => {
-      this.chime(ctx, bus, 340, 0.035, 0.16, 0, "sine");
-      this.microClick(ctx, bus, 1900, 0.12, 0.012);
+      const t = ctx.currentTime;
+      this.tone(ctx, bus, 520, t, 0.06, 0.2, "sine", 0, 0.1, 260);
+      this.noiseHit(ctx, bus, t, "bandpass", 2400, 0.18, 0.018);
     });
   }
 
   reveal(cells: number) {
     this.withSfx((ctx, bus) => {
+      const t = ctx.currentTime;
+      this.combo = t - this.lastRevealAt < COMBO_WINDOW ? this.combo + 1 : 0;
+      this.lastRevealAt = t;
+      const base = Math.min(this.combo, COMBO_SCALE.length - 1);
+      if (cells <= 1) {
+        const freq = hz(COMBO_SCALE[base]);
+        this.tone(ctx, bus, freq * 0.7, t, 0.04, 0.16, "sine", 0, 0, freq);
+        this.tone(ctx, bus, freq, t + 0.012, 0.16, 0.24, "triangle", 0, 0.2);
+        this.noiseHit(ctx, bus, t, "bandpass", 3200, 0.12, 0.015);
+        return;
+      }
+      const count = Math.min(10, 2 + Math.floor(Math.sqrt(cells)));
+      for (let i = 0; i < count; i++) {
+        const midi = COMBO_SCALE[i] + 7;
+        const pan = -0.6 + (1.2 * i) / (count - 1);
+        this.tone(ctx, bus, hz(midi), t + i * 0.038, 0.24, 0.14, "sine", pan, 0.35);
+      }
       if (cells > 12) {
-        [587.33, 739.99, 880.0, 1318.51].forEach((f, i) => {
-          this.chime(ctx, bus, f, 0.22, 0.16, i * 0.045, "sine");
-        });
-      } else if (cells > 1) {
-        this.chime(ctx, bus, 587.33, 0.12, 0.18, 0, "sine");
-        this.chime(ctx, bus, 880.0, 0.14, 0.15, 0.038, "sine");
-      } else {
-        const notes = [293.66, 329.63, 392.0, 440.0];
-        this.lastRevealVariant = (this.lastRevealVariant + 1) % notes.length;
-        this.chime(ctx, bus, notes[this.lastRevealVariant], 0.065, 0.2, 0, "triangle");
-        this.microClick(ctx, bus, 1500, 0.11, 0.014);
+        this.noiseHit(ctx, bus, t, "bandpass", 700, 0.12, 0.45, 0, 0.5, 6000);
+        for (const note of [77, 81, 84]) {
+          this.tone(ctx, bus, hz(note), t + count * 0.038, 0.6, 0.07, "triangle", 0, 0.5);
+        }
       }
     });
   }
 
   chord() {
     this.withSfx((ctx, bus) => {
-      this.chime(ctx, bus, 440.0, 0.08, 0.18, 0, "triangle");
-      this.chime(ctx, bus, 659.25, 0.1, 0.16, 0.028, "sine");
-      this.microClick(ctx, bus, 2100, 0.1, 0.015);
+      const t = ctx.currentTime;
+      [69, 72, 77].forEach((n, i) =>
+        this.tone(ctx, bus, hz(n), t + i * 0.022, 0.18, 0.16, "triangle", -0.4 + i * 0.4, 0.25),
+      );
+      this.noiseHit(ctx, bus, t, "bandpass", 2100, 0.16, 0.025);
     });
   }
 
   flag() {
     this.withSfx((ctx, bus) => {
-      this.chime(ctx, bus, 880.0, 0.065, 0.18, 0, "sine");
-      this.microClick(ctx, bus, 2400, 0.14, 0.014);
+      const t = ctx.currentTime;
+      this.noiseHit(ctx, bus, t, "bandpass", 600, 0.2, 0.09, 0, 0.1, 3500);
+      this.tone(ctx, bus, 180, t + 0.06, 0.09, 0.28, "sine", 0, 0.1, 90);
+      this.tone(ctx, bus, hz(84), t + 0.07, 0.22, 0.16, "sine", 0.2, 0.35);
+      this.tone(ctx, bus, hz(91), t + 0.12, 0.26, 0.11, "sine", -0.2, 0.35);
     });
   }
 
   unflag() {
     this.withSfx((ctx, bus) => {
-      this.chime(ctx, bus, 587.33, 0.05, 0.14, 0, "sine");
-      this.microClick(ctx, bus, 1400, 0.09, 0.012);
+      const t = ctx.currentTime;
+      this.noiseHit(ctx, bus, t, "bandpass", 3000, 0.18, 0.09, 0, 0.1, 600);
+      this.tone(ctx, bus, hz(81), t, 0.08, 0.15, "sine", 0, 0.2);
+      this.tone(ctx, bus, hz(74), t + 0.06, 0.12, 0.09, "sine", 0, 0.2);
     });
   }
 
   boom() {
-    this.duckMusic(0.55);
+    this.duckMusic(0.9);
+    this.combo = 0;
+    this.lastRevealAt = -10;
     this.withSfx((ctx, bus) => {
       const t = ctx.currentTime;
-      if (this.noiseBuf) {
-        const src = ctx.createBufferSource();
-        src.buffer = this.noiseBuf;
-        const lp = ctx.createBiquadFilter();
-        lp.type = "lowpass";
-        lp.frequency.setValueAtTime(1400, t);
-        lp.frequency.exponentialRampToValueAtTime(110, t + 0.42);
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0.55, t);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
-        src.connect(lp).connect(g).connect(bus);
-        src.start(t, 0, 0.48);
+      this.noiseHit(ctx, bus, t, "highpass", 2000, 0.5, 0.07, 0, 0.3);
+      this.noiseHit(ctx, bus, t, "lowpass", 3200, 0.75, 1.1, 0, 0.6, 80);
+      this.tone(ctx, bus, 140, t, 0.7, 0.65, "sine", 0, 0.1, 30);
+      this.tone(ctx, bus, 220, t, 0.22, 0.22, "triangle", 0, 0.2, 55);
+      for (let i = 0; i < 16; i++) {
+        const delay = 0.1 + Math.random() * 0.75;
+        const amp = 0.2 * (1 - delay);
+        this.noiseHit(ctx, bus, t + delay, "bandpass", 900 + Math.random() * 3500, amp, 0.03, Math.random() * 1.6 - 0.8, 0.4);
       }
-
-      // Clean deep sub-kick thump (no harsh sawtooth buzz)
-      const osc = ctx.createOscillator();
-      const g = ctx.createGain();
-      osc.type = "sine";
-      osc.frequency.setValueAtTime(110, t);
-      osc.frequency.exponentialRampToValueAtTime(36, t + 0.35);
-      g.gain.setValueAtTime(0.45, t);
-      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.38);
-      osc.connect(g).connect(bus);
-      osc.start(t);
-      osc.stop(t + 0.4);
     });
   }
 
   gameOver() {
-    this.duckMusic(1.1);
+    this.duckMusic(2.2);
     this.withSfx((ctx, bus) => {
-      this.chime(ctx, bus, 440.0, 0.25, 0.2, 0.25, "sine");
-      this.chime(ctx, bus, 349.23, 0.28, 0.2, 0.5, "sine");
-      this.chime(ctx, bus, 293.66, 0.48, 0.22, 0.78, "triangle");
+      const t = ctx.currentTime + 0.55;
+      [69, 65, 62].forEach((n, i) =>
+        this.tone(ctx, bus, hz(n), t + i * 0.24, 0.35, 0.2, "sine", -0.45 + i * 0.45, 0.35),
+      );
+      this.tone(ctx, bus, hz(61), t + 0.74, 0.9, 0.22, "triangle", 0, 0.45, hz(57));
+      this.tone(ctx, bus, hz(38), t + 0.74, 1.0, 0.22, "sine", 0, 0.2);
+    });
+  }
+
+  win() {
+    this.duckMusic(2);
+    this.combo = 0;
+    this.lastRevealAt = -10;
+    this.withSfx((ctx, bus) => {
+      const t = ctx.currentTime;
+      [65, 69, 72, 77].forEach((n, i) => {
+        this.tone(ctx, bus, hz(n), t + i * 0.11, 0.25, 0.2, "triangle", -0.45 + i * 0.3, 0.35);
+        this.tone(ctx, bus, hz(n + 12), t + i * 0.11, 0.08, 0.09, "sine", 0, 0.3);
+      });
+      [65, 69, 72, 79, 81].forEach((n, i) =>
+        this.tone(ctx, bus, hz(n), t + 0.5, 1.3, 0.1, "triangle", -0.45 + i * 0.23, 0.6),
+      );
+      this.kick(ctx, bus, t + 0.5, 0.3);
+      this.noiseHit(ctx, bus, t + 0.5, "highpass", 6000, 0.14, 0.9, 0, 0.45);
+      for (let i = 0; i < 12; i++) {
+        this.tone(ctx, bus, hz(84 + (i % 6) * 2), t + 0.6 + i * 0.075, 0.18, 0.055, "sine", 0, 0.5);
+      }
     });
   }
 
   record() {
     this.withSfx((ctx, bus) => {
-      [587.33, 739.99, 880.0, 1174.66].forEach((f, i) =>
-        this.chime(ctx, bus, f, 0.22, 0.2, i * 0.095, "sine"),
-      );
+      const t = ctx.currentTime;
+      [77, 81, 84, 89, 84, 89].forEach((n, i) => {
+        this.tone(ctx, bus, hz(n), t + i * 0.09, i === 5 ? 0.8 : 0.2, 0.18, "sine", 0, 0.3);
+        this.tone(ctx, bus, hz(n) * 2.76, t + i * 0.09, 0.09, 0.04, "sine", 0, 0.45);
+      });
     });
   }
 }

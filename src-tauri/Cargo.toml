@@ -1,10 +1,10 @@
 [package]
 name = "endless-minesweeper"
-version = "1.1.0"
+version = "1.2.0"
 description = "Infinite, procedurally generated minesweeper"
 authors = ["alfareza"]
 license = "GPL-3.0"
-repository = "https://github.com/alfa-reza/Endless-Minesweeper"
+repository = "https://github.com/hexpony/Endless-Minesweeper"
 edition = "2024"
 rust-version = "1.90"
 

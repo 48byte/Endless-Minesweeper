@@ -3,8 +3,37 @@ import test from "node:test";
 import { Camera } from "../src/game/camera.ts";
 import { getDifficulty } from "../src/game/config.ts";
 import { Game } from "../src/game/game.ts";
+import { renderWorld } from "../src/game/renderer.ts";
 import { normalizeSave } from "../src/game/storage.ts";
 import { chunkKey, FLAGGED, HIDDEN, REVEALED, World } from "../src/game/world.ts";
+
+test("a revealed tile fades in even with reduced motion", () => {
+  const world = new World(1, 0);
+  world.flood(0, 0, 100, 0, 1);
+  const camera = new Camera();
+  camera.resize(96, 96);
+  const fills: number[] = [];
+  const ctx = new Proxy({
+    globalAlpha: 1,
+    fillRect() { fills.push(this.globalAlpha); },
+  }, {
+    get: (target, key) => Reflect.get(target, key) ?? (() => {}),
+  }) as unknown as CanvasRenderingContext2D;
+  const options = { gameOver: false, explodedAt: null, reduceMotion: true };
+  assert.equal(renderWorld(ctx, world, camera, { ...options, now: 190 }), true);
+  assert.ok(fills.includes(0.75));
+  assert.equal(renderWorld(ctx, world, camera, { ...options, now: 300 }), false);
+});
+
+test("custom difficulty survives save normalization and configures a new run", () => {
+  const save = normalizeSave({ difficulty: "custom", customDifficulty: { minePercent: 35, lives: 1 } });
+  const game = new Game(getDifficulty(save.difficulty, save.customDifficulty), "CUSTOM");
+  assert.equal(game.difficulty.density, 0.35);
+  assert.equal(game.getSnapshot().maxLives, 1);
+  assert.equal(game.difficulty.multiplier, 1);
+  assert.deepEqual(normalizeSave({ customDifficulty: { minePercent: 101, lives: 1.5 } }).customDifficulty,
+    { minePercent: 15, lives: 3 });
+});
 
 test("World.setSafeZone guarantees 3x3 mine-free start and flood respects cap", () => {
   const w = new World(12345, 0.25);

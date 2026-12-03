@@ -20,7 +20,7 @@ export function ToolSwitch({ tool, onChange }: { tool: Tool; onChange: (t: Tool)
         }
       }}
       className={cn(
-        "focus-ring flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] px-3.5 py-2 text-[14px] font-bold transition-colors duration-100 select-none touch-manipulation",
+        "focus-ring flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-[4px] px-2 py-2 text-[14px] font-bold transition-colors duration-100 select-none touch-manipulation sm:px-3.5",
         tool === id ? active : "text-muted hover:bg-white/5 hover:text-ink",
       )}
     >
