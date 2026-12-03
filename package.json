@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "esbuild tests/core.test.ts --bundle --platform=node --format=esm --outfile=/tmp/em-tests.mjs && node --test /tmp/em-tests.mjs",
+    "test": "esbuild tests/core.test.ts --bundle --platform=node --format=esm --outfile=/tmp/em-tests.mjs && node --test /tmp/em-tests.mjs && esbuild tests/audio.test.ts --bundle --platform=node --format=esm --loader:.mp3=dataurl --outfile=/tmp/em-audio-tests.mjs && node --test /tmp/em-audio-tests.mjs",
     "tauri": "tauri"
   },
   "dependencies": {

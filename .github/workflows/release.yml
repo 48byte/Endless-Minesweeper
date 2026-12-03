@@ -156,8 +156,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          prerelease=()
+          if [[ "${GITHUB_REF_NAME}" == *-* ]]; then
+            prerelease+=(--prerelease)
+          fi
           gh release create "${GITHUB_REF_NAME}" \
             release-assets/* \
             --repo "${GITHUB_REPOSITORY}" \
             --title "Endless Minesweeper ${GITHUB_REF_NAME}" \
-            --generate-notes
+            --generate-notes "${prerelease[@]}"
